@@ -1,0 +1,96 @@
+title: "Diagnostic accuracy and clinical utility of the EyeRobo Vision Screener for pediatric myopia referral triage: a STARD-compliant validation on 1,129 school-aged eyes"
+
+dataset:
+  source: "data/cleaned_dataset_mar2026.csv"
+  n_eyes: 1129
+  n_patients: 574
+  age_range: "6-18 years"
+  setting: "Chinese hospital ophthalmology outpatient cohort"
+  reference_standard: "Cycloplegic refraction via AR-1 Nidek post-1% cyclopentolate, converted to spherical equivalent (target_SE)"
+  index_tests:
+    - "EyeRobo Vision Screener pre-dilation SPH, CYL, Axis (+ optional pupil/PD)"
+    - "AR-1 Nidek auto-refractor pre-dilation SPH, CYL, Axis"
+  ancillary_features:
+    - "age, gender, IOP, treatment status"
+    - "IOL Master biometry (axial length, keratometry K1/K2/dK, ACD, WTW, CCT) pre and post dilation"
+
+thresholds_of_interest:
+  T1_any_myopia: -0.50
+  T2_moderate_myopia: -3.00
+  T3_high_myopia: -6.00
+  rationale: "These three cutoffs align with (a) the clinically established myopia definition in the WHO Global Data on Visual Impairments, (b) moderate myopia as per IMI 2021, (c) high myopia as per the 2018 State Council 2030 targets for Chinese children."
+
+primary_endpoint:
+  name: "Youden J at T1 (SE < -0.50 D) - EyeRobo single-threshold rule vs TabPFN augmented rule"
+  measurement: "computed per-eye with 2000-resample bootstrap 95% CI"
+
+secondary_endpoints:
+  - "Sensitivity, specificity, PPV, NPV, LR+, LR- at all three thresholds"
+  - "ROC AUC at all three thresholds"
+  - "Decision curve net benefit across 10-80% threshold probability range"
+  - "Paired AUC difference EyeRobo vs AR-1 at T1"
+  - "Age-stratified metrics (6-9, 10-14, 15-18 years)"
+  - "Severity-stratified per-threshold metrics"
+  - "Per-patient (worse-eye rule) vs per-eye diagnostic accuracy"
+
+cross_validation:
+  scheme: "5-fold GroupKFold with patient_id as the group (prevents eye-level leakage)"
+  seeds: [42, 123, 456]
+  aggregation: "mean and SD across 3 seeds x 5 folds = 15 replicates per metric"
+
+baselines:
+  trivial:
+    - "Refer all children (sensitivity=1.0, specificity=0.0)"
+    - "Refer no children (sensitivity=0.0, specificity=1.0)"
+    - "Refer based on age >= 10 (age-only baseline)"
+  literature_anchor:
+    - "AAPOS 2021 guideline applied to EyeRobo SPH (>= -1.00 D myopia cutoff for school age)"
+    - "Nanjing Referral Criteria (Li et al 2025) applied as a Chinese clinic-derived benchmark"
+
+proposed_methods:
+  Method_A_single_threshold:
+    description: "Best single-threshold classifier on EyeRobo non-cycloplegic SE (computed as SPH + CYL/2) at Youden-optimal cutoff per fold, with the cutoff averaged across folds for deployment reporting"
+    features: ["eyerobo_pre_SE"]
+  Method_B_multi_feature_threshold:
+    description: "Simple linear rule: refer if EyeRobo SE exceeds cutoff OR CYL magnitude exceeds a secondary cutoff; cutoffs learned by grid search to maximize Youden J per fold"
+    features: ["eyerobo_pre_SE", "eyerobo_pre_CYL"]
+  Method_C_TabPFN_augmented:
+    description: "TabPFN v2 classifier using EyeRobo SPH, CYL, Axis, age, gender, IOP, treatment, and EyeRobo pupil size; no hyperparameter search"
+    features: ["eyerobo_pre_SPH", "eyerobo_pre_CYL", "eyerobo_pre_AX", "eyerobo_pre_pupil", "age", "gender_enc", "IOP", "treatment_enc"]
+  Method_D_TabPFN_with_biometry:
+    description: "TabPFN v2 classifier adding IOL Master pre-dilation biometry (AL, K1, K2, ACD) to Method C features"
+    features: ["eyerobo_pre_SPH", "eyerobo_pre_CYL", "eyerobo_pre_AX", "eyerobo_pre_pupil", "age", "gender_enc", "IOP", "treatment_enc", "iol_pre_AL", "iol_pre_K1", "iol_pre_K2", "iol_pre_ACD"]
+
+head_to_head_comparison:
+  - "EyeRobo single-threshold vs AR-1 single-threshold at T1"
+  - "EyeRobo TabPFN vs AR-1 TabPFN at T1"
+  - "Paired bootstrap 95% CI on AUC difference and Youden J difference"
+
+ablations:
+  - "With/without IOL Master biometry (Method C vs Method D)"
+  - "Per-eye vs per-patient (worse-eye rule) aggregation"
+  - "Age stratification (6-9 vs 10-14 vs 15-18)"
+  - "Severity stratification (emmetropia, mild, moderate, high myopia)"
+  - "Exclude vs include astigmatism-dominant eyes"
+
+decision_curve_analysis:
+  threshold_probability_range: "10% to 80% in 5% steps"
+  comparators: ["refer all", "refer none", "single-threshold", "TabPFN classifier"]
+  reference: "Vickers & Elkin 2006 formulation; Vickers et al 2023 for CIs"
+
+statistical_tests:
+  - "Paired bootstrap 95% CI (2000 resamples) for all metrics"
+  - "Paired DeLong test for AUC differences"
+  - "McNemar test for paired sensitivity/specificity differences"
+  - "No multiple-testing correction for primary endpoints; report corrected (Benjamini-Hochberg) p-values for exploratory subgroup tests"
+
+software_dependencies:
+  - "Python 3.10+"
+  - "pandas, numpy, scipy, scikit-learn"
+  - "tabpfn (v2 interface)"
+  - "matplotlib, seaborn for figures"
+
+resource_estimate:
+  time_per_iteration: "< 8 minutes on CPU for full pipeline"
+  memory: "< 4 GB"
+  gpu: "optional - TabPFN runs on CPU fine for this dataset size"

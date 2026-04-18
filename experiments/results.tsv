@@ -1,0 +1,4 @@
+iteration	kept	commit_hash	primary_metric	EyeRobo_threshold_T1_auc	EyeRobo_threshold_T1_youden_j	AR_threshold_T1_auc	wall_clock
+0	true	6513e75	0.837982	0.963889	0.860089	0.969224	47.05
+1	true	4d0a92f	0.837982	0.963889	0.860089	0.969224	51.66
+2	true	a98655c	0.832667	0.963889	0.840437	0.969224	80.38
